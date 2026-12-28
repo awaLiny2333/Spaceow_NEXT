@@ -1,13 +1,20 @@
 import { fileIo, picker } from "@kit.CoreFileKit";
 
-export async function selectDirectory() {
+export async function selectDirectory(): Promise<string> {
   let DocumentSelectOptions = new picker.DocumentSelectOptions();
   DocumentSelectOptions.selectMode = picker.DocumentSelectMode.FOLDER;
   let documentPicker = new picker.DocumentViewPicker();
   try {
-    let uris = await documentPicker.select(DocumentSelectOptions);
-    let path = fileIo.openSync(uris[0]).path;
-    return path;
+    const uris: string[] = await documentPicker.select(DocumentSelectOptions);
+    if (uris.length == 0) {
+      return '';
+    }
+    const file: fileIo.File = await fileIo.open(uris[0], fileIo.OpenMode.READ_ONLY);
+    try {
+      return file.path;
+    } finally {
+      await fileIo.close(file);
+    }
   } catch (e) {
     console.error(e);
     return '';
