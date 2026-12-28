@@ -32,7 +32,7 @@ export struct GridSpace {
   maxSideLength: number = 14;
   rows: number = 14;
   cols: number = 14;
-  refreshLayoutTimeout: number = 0;
+  private layoutTimer: number = -1;
   // Effect
   @State squareOffsetY: number = 100;
   @State squareOpacity: number = 0;
@@ -47,27 +47,6 @@ export struct GridSpace {
     this.calculateUnitLength();
     this.process();
 
-    // Respond to layout change
-    // triggered by parent GridSpace size change
-    setInterval(() => {
-      if (0 < this.refreshLayoutTimeout && this.refreshLayoutTimeout <= 10) {
-        // Execution of re-arrangement
-        this.calculateUnitLength();
-        if (this.layer == 0) {
-          this.process();
-        } else {
-          // Cause ForEach contents to refresh
-          let temp = this.layoutObjects;
-          this.layoutObjects = [];
-          this.layoutObjects = temp;
-        }
-      }
-      this.refreshLayoutTimeout -= 10;
-      if (this.refreshLayoutTimeout < 0) {
-        this.refreshLayoutTimeout = 0;
-      }
-    }, 10);
-
     // Premiere animation ;P
     setTimeout(() => {
       this.squareOffsetY = 0;
@@ -75,12 +54,29 @@ export struct GridSpace {
     }, Math.floor(Math.random() * 200));
   }
 
-  onLayoutSizeChange() {
-    if (this.layer == 0) {
-      this.refreshLayoutTimeout = 200;
-    } else {
-      this.refreshLayoutTimeout = 50;
-    }
+  aboutToDisappear(): void {
+    clearTimeout(this.layoutTimer);
+    this.layoutTimer = -1;
+  }
+
+  private scheduleLayout(delay: number): void {
+    clearTimeout(this.layoutTimer);
+    this.layoutTimer = setTimeout(() => {
+      this.layoutTimer = -1;
+      this.calculateUnitLength();
+      if (this.layer == 0) {
+        this.process();
+      } else {
+        // Cause ForEach contents to refresh
+        const temp: DisboardLayoutObject[] = this.layoutObjects;
+        this.layoutObjects = [];
+        this.layoutObjects = temp;
+      }
+    }, delay);
+  }
+
+  onLayoutSizeChange(): void {
+    this.scheduleLayout(this.layer == 0 ? 200 : 50);
   }
 
   onPathChange() {
@@ -92,7 +88,7 @@ export struct GridSpace {
       return;
     }
     this.thisFileObjectID = this.fileObject.id;
-    this.refreshLayoutTimeout = 50;
+    this.scheduleLayout(50);
   }
 
   onRequestFolderClose() {
